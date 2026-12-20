@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LogStream 50K — Virtualized Log Inspector</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='4' width='14' height='2.5' rx='1.25' fill='%2317212E'/%3E%3Crect x='6' y='10.75' width='16' height='2.5' rx='1.25' fill='%2300796B'/%3E%3Crect x='2' y='17.5' width='11' height='2.5' rx='1.25' fill='%2317212E'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script src="generator.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <svg class="brand-logo" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="4" width="14" height="2.5" rx="1.25" fill="#17212E"/>
+          <rect x="6" y="10.75" width="16" height="2.5" rx="1.25" fill="#00796B"/>
+          <rect x="2" y="17.5" width="11" height="2.5" rx="1.25" fill="#17212E"/>
+          <circle cx="19.5" cy="5.25" r="2.25" fill="#00796B"/>
+        </svg>
+        <span class="brand-name">LogStream</span>
+        <span class="brand-tag">50K</span>
+      </div>
+
+      <div class="stream-controls">
+        <span id="stream-status" class="status-pill is-live" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="stream-status-text">Live</span>
+        </span>
+        <button id="toggle-stream-btn" class="btn-primary" type="button" aria-pressed="false" title="Pause incoming log stream">
+          <svg id="icon-pause" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <rect x="3" y="2.5" width="3.5" height="11" rx="1"/>
+            <rect x="9.5" y="2.5" width="3.5" height="11" rx="1"/>
+          </svg>
+          <svg id="icon-play" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M4 2.75a.75.75 0 0 1 1.14-.64l8.5 5.25a.75.75 0 0 1 0 1.28l-8.5 5.25A.75.75 0 0 1 4 13.25V2.75Z"/>
+          </svg>
+          <span id="toggle-stream-label">Pause Stream</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="stats-strip" aria-label="Live stream statistics">
+      <div class="stat-item">
+        <span class="stat-label">Total Logs</span>
+        <span id="stat-total" class="stat-value">0</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Filtered Count</span>
+        <span id="stat-filtered" class="stat-value">0</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Active DOM Nodes</span>
+        <span id="stat-dom-nodes" class="stat-value">0 / 60</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Incoming Logs/s</span>
+        <span id="stat-rate" class="stat-value">0 /s</span>
+      </div>
+      <div id="stat-chart" class="stat-item stat-chart">
+        <div class="chart-meta">
+          <span id="error-rate-label" class="stat-label">Error rate · 60s</span>
+          <span id="stat-error-rate" class="stat-value">0.0%</span>
+        </div>
+        <canvas id="error-sparkline" class="error-sparkline" width="120" height="24" role="img" aria-label="Live error rate over 60 seconds: 0.0%"></canvas>
+      </div>
+    </section>
+
+    <section class="toolbar" aria-label="Search and filter controls">
+      <div class="search-field">
+        <svg class="search-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.5"/>
+          <path d="M10.5 10.5 14 14" stroke-linecap="round"/>
+        </svg>
+        <input id="search-input" type="text" placeholder="Search logs (Ctrl+F)" aria-label="Search logs" autocomplete="off" spellcheck="false">
+        <button id="search-clear-btn" class="search-clear-btn" type="button" aria-label="Clear search" title="Clear search (Esc)" hidden>
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="filter-group" class="filter-group" role="group" aria-label="Severity filters">
+        <button class="chip-btn is-active" type="button" data-level="ALL" aria-pressed="true">
+          <span>ALL</span>
+          <span id="count-all" class="chip-count">0</span>
+        </button>
+        <button class="chip-btn" type="button" data-level="INFO" aria-pressed="false">
+          <span>INFO</span>
+          <span id="count-info" class="chip-count">0</span>
+        </button>
+        <button class="chip-btn" type="button" data-level="WARN" aria-pressed="false">
+          <span>WARN</span>
+          <span id="count-warn" class="chip-count">0</span>
+        </button>
+        <button class="chip-btn" type="button" data-level="ERROR" aria-pressed="false">
+          <span>ERROR</span>
+          <span id="count-error" class="chip-count">0</span>
+        </button>
+        <button class="chip-btn" type="button" data-level="DEBUG" aria-pressed="false">
+          <span>DEBUG</span>
+          <span id="count-debug" class="chip-count">0</span>
+        </button>
+      </div>
+
+      <div class="match-group" aria-label="Match navigation">
+        <button id="prev-match-btn" class="icon-btn" type="button" aria-label="Previous match" title="Previous match (Shift+Enter)" disabled>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M4 10 8 6l4 4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Prev</span>
+        </button>
+        <span id="match-count" class="match-count" aria-live="polite">0 / 0</span>
+        <button id="next-match-btn" class="icon-btn" type="button" aria-label="Next match" title="Next match (Enter)" disabled>
+          <span>Next</span>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <main class="log-workspace">
+      <div class="log-header-bar">
+        <div id="log-header" class="log-header">
+          <div class="log-header-row">
+            <span>Log ID</span>
+            <span>Timestamp</span>
+            <span>Severity</span>
+            <span>Service</span>
+            <span>Message</span>
+          </div>
+        </div>
+        <div id="log-header-gutter" class="log-header-gutter" aria-hidden="true"></div>
+      </div>
+
+      <div id="log-viewport" class="log-viewport" tabindex="0" role="region" aria-label="Log stream entries">
+        <div id="log-spacer" class="log-spacer" aria-hidden="true"></div>
+        <div id="log-rows" class="log-rows"></div>
+        <div id="empty-state" class="empty-state" hidden>No logs match the current severity filter.</div>
+      </div>
+
+      <button id="jump-latest-btn" class="jump-latest-btn" type="button" aria-label="Jump to latest log" title="Jump to latest log (End)" hidden>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M8 3v9M4 8.5 8 12.5l4-4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span id="jump-latest-label">Jump to Latest</span>
+      </button>
+    </main>
+
+    <footer class="app-footer">
+      <span id="visible-range" class="footer-range">Visible rows 0 – 0 of 0</span>
+      <span class="footer-credit">Built by Mohammad Arshad.</span>
+    </footer>
+  </div>
+</body>
+</html>
